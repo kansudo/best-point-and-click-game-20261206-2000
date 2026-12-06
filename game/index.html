@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Last Light of Gull Rock</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0a1420; }
+  #stage { position: fixed; inset: 0; display: flex; flex-direction: column; }
+  #game-wrap { position: relative; flex: 1; min-height: 0; }
+  #game { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: none; }
+  /* Read aloud, never shown: the status line screen readers announce. */
+  #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+  #topbar {
+    position: absolute; top: 0; left: 0; right: 0;
+    display: flex; justify-content: space-between; align-items: flex-start;
+    padding: 12px 16px; pointer-events: none;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  #objective-wrap {
+    background: rgba(10, 20, 32, 0.78); border: 1px solid rgba(242, 178, 62, 0.35);
+    border-radius: 8px; padding: 8px 14px; max-width: 560px;
+  }
+  #objective { color: #f3e9d2; font-size: 15px; line-height: 1.35; }
+  #steps { color: #9db2c4; font-size: 12px; margin-top: 2px; }
+  #scenes { display: flex; gap: 8px; pointer-events: auto; }
+  #scenes button {
+    font: 600 13px system-ui, -apple-system, "Segoe UI", sans-serif;
+    color: #d9c9a3; background: rgba(10, 20, 32, 0.78);
+    border: 1px solid rgba(217, 201, 163, 0.4); border-radius: 8px;
+    padding: 8px 12px; cursor: pointer;
+  }
+  #scenes button:hover { border-color: #f2b23e; color: #f3e9d2; }
+  #scenes button.current { background: #f2b23e; color: #241c13; border-color: #f2b23e; }
+
+  #bottombar { padding: 10px 16px 12px; background: #0a1420; }
+  #dialogue {
+    background: rgba(243, 233, 210, 0.97); color: #241c13;
+    border-radius: 10px; padding: 12px 18px 14px; margin-bottom: 10px;
+    box-shadow: 0 4px 24px rgba(0, 0, 0, 0.45);
+  }
+  #dialogue-speaker {
+    font: 700 13px system-ui, -apple-system, "Segoe UI", sans-serif;
+    letter-spacing: 0.02em; color: #7a5a1a; margin-bottom: 3px;
+  }
+  #dialogue-text { font: 19px/1.45 Georgia, "Iowan Old Style", "Times New Roman", serif; }
+  #inventory-row { display: flex; gap: 10px; align-items: stretch; }
+  #inventory-label {
+    align-self: center; font: 600 13px system-ui, sans-serif; color: #d9c9a3;
+    background: rgba(10, 20, 32, 0.78); border-radius: 8px; padding: 8px 12px;
+    border: 1px solid rgba(217, 201, 163, 0.4); white-space: nowrap;
+  }
+  .slot {
+    width: 132px; min-height: 52px; border-radius: 8px;
+    background: rgba(10, 20, 32, 0.78); border: 1px solid rgba(217, 201, 163, 0.4);
+    display: flex; align-items: center; gap: 8px; padding: 6px 10px;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  .slot.filled { cursor: pointer; }
+  .slot.filled:hover { border-color: #f2b23e; }
+  .slot.selected { border-color: #f2b23e; background: #3a2f16; box-shadow: 0 0 0 1px #f2b23e; }
+  .slot svg { width: 40px; height: 28px; flex: none; }
+  .slot-name { color: #f3e9d2; font-size: 13px; line-height: 1.25; }
+  .slot.empty { opacity: 0.45; }
+  .empty-name { color: #9db2c4; }
+  #hint {
+    font: 12px system-ui, sans-serif; color: #9db2c4; line-height: 1.5;
+    margin-top: 8px; text-align: right;
+  }
+
+  #cursor-label {
+    position: fixed; z-index: 20; pointer-events: none;
+    font: 600 13px system-ui, sans-serif; color: #241c13;
+    background: #f2b23e; border-radius: 6px; padding: 4px 9px;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.4); white-space: nowrap;
+  }
+  #overlay {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    background: rgba(8, 17, 32, 0.72); z-index: 10;
+  }
+  #overlay[hidden] { display: none; }
+  #overlay-card {
+    background: #f3e9d2; color: #241c13; border-radius: 12px;
+    max-width: 560px; padding: 28px 34px; text-align: center;
+    box-shadow: 0 8px 40px rgba(0, 0, 0, 0.5);
+  }
+  #overlay-title { font: 700 30px Georgia, serif; margin: 0 0 10px; }
+  #overlay-text { font: 17px/1.55 Georgia, serif; margin: 0; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="game-wrap">
+    <canvas id="game" aria-label="The Last Light of Gull Rock: a point and click adventure. Click a hotspot to walk there and use it."></canvas>
+    <p id="status" role="status" aria-live="polite"></p>
+    <div id="topbar">
+      <div id="objective-wrap"><div id="objective"></div><div id="steps"></div></div>
+      <div id="scenes" role="group" aria-label="Places"></div>
+    </div>
+    <div id="cursor-label" hidden></div>
+    <div id="overlay" hidden><div id="overlay-card"><h1 id="overlay-title"></h1><p id="overlay-text"></p></div></div>
+  </div>
+  <div id="bottombar">
+    <div id="dialogue"><div id="dialogue-speaker"></div><div id="dialogue-text"></div></div>
+    <div id="inventory-row"><div id="inventory-label">Keeper&rsquo;s belt</div><div id="inventory" style="display:contents"></div></div>
+    <div id="hint">Click a hotspot to walk there and use it &middot; Arrow keys walk &middot; Tab cycles hotspots, Enter uses &middot; 1&ndash;3 change rooms &middot; P pauses</div>
+  </div>
+</div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
